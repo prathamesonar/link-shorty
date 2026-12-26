@@ -4,7 +4,7 @@ import { ArrowLeft, Clock, MousePointer, Calendar, Zap, Share2 } from 'lucide-re
 import { format, differenceInDays, differenceInHours } from 'date-fns';
 import QRCode from "react-qr-code";
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+import { API_URL, SHORT_BASE_URL } from '../config';
 
 export default function Stats() {
   const { code } = useParams();
@@ -33,7 +33,7 @@ export default function Stats() {
   const daysActive = Math.max(1, differenceInDays(now, createdDate));
   const clicksPerDay = (data.clicks / daysActive).toFixed(1);
   const hoursSinceClick = lastClicked ? differenceInHours(now, lastClicked) : 'N/A';
-  const fullShortUrl = `${API_URL}/${data.short_code}`;
+  const fullShortUrl = `${SHORT_BASE_URL}/${data.short_code}`;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">

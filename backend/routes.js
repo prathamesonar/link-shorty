@@ -93,7 +93,9 @@ router.post('/api/links', async (req, res) => {
 
 router.get('/api/links', async (req, res) => {
     try {
-        const result = await pool.query('SELECT * FROM links ORDER BY created_at DESC');
+        const result = await pool.query(
+            'SELECT id, original_url, short_code, clicks, created_at, last_clicked_at FROM links ORDER BY created_at DESC'
+        );
         res.json(result.rows);
     } catch (err) {
         res.status(500).json({ error: 'Server error' });

@@ -1,25 +1,67 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, Trash2, BarChart2, Loader2 } from 'lucide-react';
+import { API_URL, SHORT_BASE_URL } from '../config';
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+const LINKS_CACHE_KEY = 'linkshorty_links_cache';
+
+const readCachedLinks = () => {
+  try {
+    const raw = localStorage.getItem(LINKS_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeCachedLinks = (items) => {
+  try {
+    localStorage.setItem(LINKS_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
 
 export default function Dashboard() {
-  const [links, setLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [links, setLinks] = useState(readCachedLinks);
+  const [loading, setLoading] = useState(() => readCachedLinks().length === 0);
+  const [syncing, setSyncing] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [filter, setFilter] = useState('');
   const [url, setUrl] = useState('');
   const [customCode, setCustomCode] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
 
-  useEffect(() => { fetchLinks(); }, []);
+  useEffect(() => {
+    fetchLinks();
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowLoad(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowLoad(true), 3000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const fetchLinks = async () => {
+    setSyncing(true);
     try {
       const res = await fetch(`${API_URL}/api/links`);
-      if (res.ok) setLinks(await res.json());
-    } catch (err) { console.error(err); } finally { setLoading(false); }
+      if (res.ok) {
+        const data = await res.json();
+        setLinks(data);
+        writeCachedLinks(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+      setSyncing(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -31,19 +73,31 @@ export default function Dashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, customCode: customCode || undefined }),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
-      await fetchLinks(); setUrl(''); setCustomCode('');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setLinks((prev) => {
+        const next = [data, ...prev];
+        writeCachedLinks(next);
+        return next;
+      });
+      setUrl(''); setCustomCode('');
     } catch (err) { setError(err.message); } finally { setCreating(false); }
   };
 
   const handleDelete = async (code) => {
     if (!confirm('Are you sure?')) return;
-    await fetch(`${API_URL}/api/links/${code}`, { method: 'DELETE' });
-    fetchLinks();
+    const res = await fetch(`${API_URL}/api/links/${code}`, { method: 'DELETE' });
+    if (res.ok) {
+      setLinks((prev) => {
+        const next = prev.filter((item) => item.short_code !== code);
+        writeCachedLinks(next);
+        return next;
+      });
+    }
   };
 
   const copyToClipboard = (code) => {
-    navigator.clipboard.writeText(`${API_URL}/${code}`);
+    navigator.clipboard.writeText(`${SHORT_BASE_URL}/${code}`);
     alert(`Copied!`);
   };
 
@@ -82,7 +136,14 @@ export default function Dashboard() {
       {/* List Section */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
-          <h3 className="font-medium text-gray-700 dark:text-gray-300">Your Links</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="font-medium text-gray-700 dark:text-gray-300">Your Links</h3>
+            {syncing && !loading && (
+              <span className="text-xs text-gray-400 flex items-center gap-1">
+                <Loader2 size={12} className="animate-spin" /> Syncing...
+              </span>
+            )}
+          </div>
           <input 
             type="text" placeholder="Filter links..." 
             className="p-1.5 px-3 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md dark:text-white"
@@ -91,7 +152,14 @@ export default function Dashboard() {
         </div>
 
         {loading ? (
-          <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-indigo-600"/></div>
+          <div className="p-8 flex flex-col items-center justify-center gap-2">
+            <Loader2 className="animate-spin text-indigo-600"/>
+            {slowLoad && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Waking up server, this may take a few seconds...
+              </p>
+            )}
+          </div>
         ) : filteredLinks.length === 0 ? (
           <div className="p-8 text-center text-gray-500 dark:text-gray-400">No links found.</div>
         ) : (
@@ -109,7 +177,7 @@ export default function Dashboard() {
                 {filteredLinks.map((link) => (
                   <tr key={link.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <td className="px-6 py-4 font-medium text-indigo-600 dark:text-indigo-400">
-                      <a href={`${API_URL}/${link.short_code}`} target="_blank" rel="noreferrer" className="hover:underline">
+                      <a href={`${SHORT_BASE_URL}/${link.short_code}`} target="_blank" rel="noreferrer" className="hover:underline">
                         {link.short_code}
                       </a>
                     </td>

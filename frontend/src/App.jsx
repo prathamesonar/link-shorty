@@ -4,6 +4,7 @@ import { Sun, Moon, Link2, Github, Heart } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import Stats from './pages/Stats';
 import Health from './pages/Health';
+import Redirect from './pages/Redirect';
 
 const Layout = ({ children }) => {
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
@@ -93,6 +94,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/code/:code" element={<Stats />} />
           <Route path="/health" element={<Health />} />
+          <Route path="/:code" element={<Redirect />} />
         </Routes>
       </Layout>
     </BrowserRouter>

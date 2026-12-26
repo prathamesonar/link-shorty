@@ -4,7 +4,7 @@ import {
   Server, Cpu, Zap 
 } from 'lucide-react';
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+import { API_URL } from '../config';
 
 export default function Health() {
   const [health, setHealth] = useState(null);
